@@ -21,7 +21,7 @@ let db=null,me=null,ready=false;
 function newRun(){
   const d=today();
   const n=Object.values(runs).filter(r=>r.date===d).length+1;
-  return {id:uid(),name:'Körning '+n,date:d,stops:[],slots:null,nextId:1,updated:0};
+  return {id:uid(),name:'Körning '+n,date:d,stops:[],pos:null,nextId:1,updated:0};
 }
 
 // ---------- lagring ----------
@@ -130,58 +130,39 @@ async function boot(){
 }
 
 // ---------- flaket ----------
-// Varje rad har 3 rutor. En bred vagn tar 2 rutor bredvid varandra i samma rad.
-const W=id=>(cur.wide&&cur.wide[id])?2:1;
+// Varje rad är 6 halvrutor bred. En vagn tar 2 halvrutor och kan stå på hel ruta (0,2,4)
+// eller mitt över skarven mellan två rutor (1,3).
+const HALF=COLS*2;
 function cages(){
   const out=[];
   for(let i=cur.stops.length-1;i>=0;i--){
     const s=cur.stops[i];
-    for(let k=0;k<s.fr;k++){const id=s.id+'-f'+k;out.push({id,si:i,t:'Frys',w:W(id)});}
-    for(let k=0;k<s.ky;k++){const id=s.id+'-k'+k;out.push({id,si:i,t:'Kyl',w:W(id)});}
+    for(let k=0;k<s.fr;k++)out.push({id:s.id+'-f'+k,si:i,t:'Frys'});
+    for(let k=0;k<s.ky;k++)out.push({id:s.id+'-k'+k,si:i,t:'Kyl'});
   }
   return out;
 }
-const fits=(sl,n,w)=>n>=0&&n<CAP&&(w===1?!sl[n]:(n%COLS<COLS-1&&!sl[n]&&!sl[n+1]));
-const put=(sl,c,n)=>{sl[n]=c;if(c.w===2)sl[n+1]=c;};
-const firstFit=(sl,w)=>{for(let n=0;n<CAP;n++)if(fits(sl,n,w))return n;return -1;};
-const startOf=(sl,c)=>sl.indexOf(c);
-const clear=(sl,c)=>{for(let n=0;n<CAP;n++)if(sl[n]===c)sl[n]=null;};
+const STARTS=[0,2,4,1,3];
+const free=(occ,r,s)=>r>=0&&r<ROWS&&s>=0&&s<=HALF-2&&!occ[r][s]&&!occ[r][s+1];
+const occupy=(L,c,r,s)=>{L.occ[r][s]=c;L.occ[r][s+1]=c;L.at[c.id]={c,r,s};};
+const vacate=(L,c)=>{const p=L.at[c.id];if(!p)return;L.occ[p.r][p.s]=null;L.occ[p.r][p.s+1]=null;delete L.at[c.id];};
+function fitAny(L){for(let r=0;r<ROWS;r++)for(const s of STARTS)if(free(L.occ,r,s))return [r,s];return null;}
 function arrange(){
-  const all=cages(),sl=Array(CAP).fill(null),over=[];
-  if(cur.slots){
-    const byId=Object.fromEntries(all.map(c=>[c.id,c]));
-    const done=new Set();
-    for(let n=0;n<CAP;n++){
-      const c=byId[cur.slots[n]];
-      if(!c||done.has(c.id))continue;
-      done.add(c.id);
-      if(fits(sl,n,c.w))put(sl,c,n);
-      else if(c.w===2&&fits(sl,n-1,2)&&Math.floor((n-1)/COLS)===Math.floor(n/COLS))put(sl,c,n-1);
-      else done.delete(c.id);
-    }
-    for(const c of all)if(!done.has(c.id)){const n=firstFit(sl,c.w);if(n<0)over.push(c);else put(sl,c,n);}
-    cur.slots=sl.map(c=>c?c.id:null);
-  }else{
-    for(const c of all){const n=firstFit(sl,c.w);if(n<0)over.push(c);else put(sl,c,n);}
+  if(!cur.pos&&cur.slots){ // äldre sparat format
+    cur.pos={};cur.slots.forEach((id,n)=>{if(id&&!cur.pos[id])cur.pos[id]=[Math.floor(n/COLS),(n%COLS)*2];});
   }
-  return {slots:sl,over};
-}
-
-function rowItems(sl,r){
-  // ger [{c,n,col,span}] för en rad i ett rutnät med 6 delkolumner
-  const items=[];
-  const ids=new Set();for(let c=0;c<COLS;c++){const x=sl[r*COLS+c];if(x)ids.add(x);}
-  for(let c=0;c<COLS;c++){
-    const n=r*COLS+c,x=sl[n];
-    if(x&&c>0&&sl[n-1]===x)continue;
-    if(x&&x.w===2){
-      const alone=ids.size===1;
-      items.push({x,n,col:alone?2:c*2+1,span:4});
-      if(alone)return items;
-    }else items.push({x,n,col:c*2+1,span:2});
+  cur.slots=null;
+  const L={occ:Array.from({length:ROWS},()=>Array(HALF).fill(null)),at:{},over:[]};
+  const all=cages(),rest=[];
+  for(const c of all){
+    const p=cur.pos&&cur.pos[c.id];
+    if(p&&free(L.occ,p[0],p[1]))occupy(L,c,p[0],p[1]);else rest.push(c);
   }
-  return items;
+  for(const c of rest){const f=fitAny(L);if(f)occupy(L,c,f[0],f[1]);else L.over.push(c);}
+  if(cur.pos)cur.pos=Object.fromEntries(Object.values(L.at).map(p=>[p.c.id,[p.r,p.s]]));
+  return L;
 }
+const savePos=L=>{cur.pos=Object.fromEntries(Object.values(L.at).map(p=>[p.c.id,[p.r,p.s]]));};
 
 function render(){
   if(!cur)return;
@@ -191,89 +172,86 @@ function render(){
     <span><span class="nm">${esc(s.nm)}</span><br><span class="ct">${s.fr} frys · ${s.ky} kyl</span></span>
     <span class="b"><button type="button" data-i="${i}" aria-label="Ta bort ${esc(s.nm)}">✕</button></span></li>`).join('');
   $('empty').hidden=st.length>0;
-  const {slots,over}=arrange();
-  const used=slots.filter(Boolean).length;
+  const L=arrange();
+  const placed=Object.values(L.at).sort((a,b)=>a.r-b.r||a.s-b.s);
   const fr=st.reduce((a,s)=>a+s.fr,0),ky=st.reduce((a,s)=>a+s.ky,0);
-  $('tot').innerHTML=st.length?`<span><b>${st.length}</b> stopp</span><span><b>${fr}</b> frys · <b>${ky}</b> kyl</span><span><b>${used}</b> av ${CAP} rutor</span>`:'';
+  $('tot').innerHTML=st.length?`<span><b>${st.length}</b> stopp</span><span><b>${fr}</b> frys · <b>${ky}</b> kyl</span><span><b>${placed.length}</b> vagnar på flaket</span>`:'';
   $('cap').textContent=`${ROWS} × ${COLS} rutor`;
-  $('warn').innerHTML=over.length?`<div class="warn" role="alert">${over.length} ${over.length===1?'vagn får':'vagnar får'} inte plats på flaket.</div>`:'';
+  $('warn').innerHTML=L.over.length?`<div class="warn" role="alert">${L.over.length} ${L.over.length===1?'vagn får':'vagnar får'} inte plats på flaket.</div>`:'';
   const ord=view==='order';
-  let h='',k=0;
+  const num=Object.fromEntries(placed.map((p,i)=>[p.c.id,i+1]));
+  let h='';
   for(let r=0;r<ROWS;r++){
-    h+='<div class="row">';
-    for(const it of rowItems(slots,r)){
-      const g=it.x,n=it.n,pos=`grid-column:${it.col}/span ${it.span}`;
-      if(!g){h+=`<div class="slot" data-n="${n}" style="${pos}" aria-label="Tom ruta ${n+1}"></div>`;continue;}
-      const s=st[g.si];k++;
-      h+=`<div class="slot f${g.w===2?' wide':''}${sel===n?' sel':''}" data-n="${n}" style="--c:${colorOf(g.si)};${pos}" role="button" tabindex="0" aria-label="Plats ${n+1}: ${esc(s.nm)}, ${g.t}${g.w===2?', bred':''}, stopp ${g.si+1}">
+    h+=`<div class="row" data-r="${r}">`;
+    for(let c=0;c<COLS;c++)h+=`<div class="slot" data-r="${r}" data-s="${c*2}" style="grid-column:${c*2+1}/span 2" aria-label="Ruta ${r*COLS+c+1}"></div>`;
+    for(const p of placed.filter(p=>p.r===r)){
+      const g=p.c,s=st[g.si],key=r+':'+p.s;
+      h+=`<div class="slot f${sel===g.id?' sel':''}${p.s%2?' mid':''}" data-id="${esc(g.id)}" style="--c:${colorOf(g.si)};grid-column:${p.s+1}/span 2" role="button" tabindex="0" aria-label="${esc(s.nm)}, ${g.t}, stopp ${g.si+1}${p.s%2?', mellan två rutor':''}">
         <span class="o">${ord?'':'#'+(g.si+1)}</span>
-        ${ord?`<span class="s" style="font-size:28px">${k}</span><span class="t">${esc(s.nm)}</span>`:`<span class="s">${esc(s.nm)}</span><span class="t">${g.t}${g.w===2?' · bred':''}</span>`}
+        ${ord?`<span class="s" style="font-size:28px">${num[g.id]}</span><span class="t">${esc(s.nm)}</span>`:`<span class="s">${esc(s.nm)}</span><span class="t">${g.t}</span>`}
       </div>`;
     }
     h+='</div>';
   }
   $('bed').innerHTML=h;
-  const sc=sel!==null?slots[sel]:null;
-  $('selbar').hidden=!sc;
-  if(sc){$('wide').textContent=sc.w===2?'Gör smal (1 ruta)':'Gör bred (2 rutor)';}
-  $('hint').textContent=sc?'Tryck på en ruta för att flytta vagnen dit, eller ändra bredd.':(ord?'Siffran visar i vilken ordning vagnarna lastas in, från hytten mot dörren. ':'#-siffran är stoppnumret. ')+'Dra en vagn, eller tryck på två rutor, för att flytta.';
+  const sp=sel&&L.at[sel];
+  if(!sp)sel=null;
+  $('selbar').hidden=!sp;
+  if(sp){
+    $('nl').disabled=!free(Object.assign([],L.occ,{[sp.r]:L.occ[sp.r].map(x=>x===sp.c?null:x)}),sp.r,sp.s-1);
+    $('nr').disabled=!free(Object.assign([],L.occ,{[sp.r]:L.occ[sp.r].map(x=>x===sp.c?null:x)}),sp.r,sp.s+1);
+  }
+  $('hint').textContent=sp?'Flytta en halv ruta med pilarna, eller tryck på en tom ruta.':(ord?'Siffran visar i vilken ordning vagnarna lastas in, från hytten mot dörren. ':'#-siffran är stoppnumret. ')+'Dra en vagn, även till skarven mellan två rutor.';
   $('v-plan').setAttribute('aria-pressed',!ord);
   $('v-order').setAttribute('aria-pressed',ord);
   $('undo').disabled=!hist.length;
-  $('reset').disabled=!cur.slots;
+  $('reset').disabled=!cur.pos;
   $('kunder').innerHTML=known.map(k=>`<option value="${esc(k)}">`).join('');
 }
 
-const push=()=>{hist.push(JSON.stringify({stops:cur.stops,slots:cur.slots,wide:cur.wide||{}}));if(hist.length>50)hist.shift()};
+const push=()=>{hist.push(JSON.stringify({stops:cur.stops,pos:cur.pos||null}));if(hist.length>50)hist.shift()};
 function edit(fn){push();fn();sel=null;render();changed();}
 
-// Flytta vagnen som står på ruta a till ruta t. Det som står där flyttas till vagnens gamla plats.
-function swap(a,t){
-  const sl=arrange().slots;
-  const A=sl[a];if(!A||A===sl[t])return;
-  const old=startOf(sl,A);
-  clear(sl,A);
-  if(A.w===2&&t%COLS===COLS-1)t--;
-  const cells=A.w===2?[t,t+1]:[t];
-  const D=[...new Set(cells.map(n=>sl[n]).filter(Boolean))];
-  D.forEach(d=>clear(sl,d));
-  put(sl,A,t);
+// Flytta vagn id till rad r, halvruta s. Vagnar som står i vägen flyttas till dess gamla plats.
+function move(id,r,s){
+  const L=arrange(),A=L.at[id];if(!A)return false;
+  s=Math.max(0,Math.min(HALF-2,s));
+  if(A.r===r&&A.s===s)return false;
+  const o={r:A.r,s:A.s};
+  vacate(L,A.c);
+  const D=[...new Set([L.occ[r][s],L.occ[r][s+1]].filter(Boolean))];
+  D.forEach(d=>vacate(L,d));
+  occupy(L,A.c,r,s);
   for(const d of D){
-    let n=fits(sl,old,d.w)?old:(fits(sl,old+1,d.w)&&Math.floor((old+1)/COLS)===Math.floor(old/COLS)?old+1:firstFit(sl,d.w));
-    if(n<0)return; // får inte plats: gör inget
-    put(sl,d,n);
+    let f=null;
+    for(const t of [o.s,o.s-1,o.s+1])if(free(L.occ,o.r,t)){f=[o.r,t];break;}
+    f=f||fitAny(L);
+    if(!f)return false;
+    occupy(L,d,f[0],f[1]);
   }
-  push();
-  cur.slots=sl.map(c=>c?c.id:null);changed();
+  push();savePos(L);changed();return true;
 }
-function toggleWide(n){
-  const sl=arrange().slots,c=sl[n];if(!c)return;
-  push();
-  cur.wide={...(cur.wide||{})};
-  const start=startOf(sl,c);
-  clear(sl,c);
-  if(c.w===2){delete cur.wide[c.id];c.w=1;put(sl,c,start);}
-  else{
-    cur.wide[c.id]=true;c.w=2;
-    const r=Math.floor(start/COLS);
-    const opts=[start,start-1].filter(m=>m>=r*COLS&&fits(sl,m,2));
-    let m=opts.length?opts[0]:(start%COLS===COLS-1?start-1:start);
-    // knuffa undan grannen till första lediga ruta (eller utanför flaket om det är fullt)
-    const D=[...new Set([sl[m],sl[m+1]].filter(Boolean))];
-    D.forEach(d=>clear(sl,d));
-    put(sl,c,m);
-    D.forEach(d=>{const f=firstFit(sl,d.w);if(f>=0)put(sl,d,f);});
-  }
-  cur.slots=sl.map(x=>x?x.id:null);
-  sel=null;render();changed();
+function nudge(dir){
+  if(!sel)return;
+  const L=arrange(),A=L.at[sel];if(!A)return;
+  const occ=L.occ.map(row=>row.map(x=>x===A.c?null:x));
+  if(free(occ,A.r,A.s+dir))move(sel,A.r,A.s+dir);
+  render();
 }
 
 // Dra och släpp (mus och touch)
 let drag=null;
+const hl=document.createElement('div');hl.className='hl';
+function spot(x,y){
+  const row=document.elementFromPoint(x,y)?.closest('#bed .row');if(!row)return null;
+  const b=row.getBoundingClientRect();
+  const s=Math.max(0,Math.min(HALF-2,Math.round((x-b.left)/(b.width/HALF)-1)));
+  return {row,r:+row.dataset.r,s};
+}
 $('bed').addEventListener('pointerdown',e=>{
   const el=e.target.closest('.slot.f');if(!el)return;
   e.preventDefault();
-  drag={n:+el.dataset.n,x:e.clientX,y:e.clientY,el,g:null,moved:false,tgt:null};
+  drag={id:el.dataset.id,x:e.clientX,y:e.clientY,el,g:null,moved:false,to:null};
 });
 addEventListener('pointermove',e=>{
   if(!drag)return;
@@ -285,37 +263,42 @@ addEventListener('pointermove',e=>{
     document.body.appendChild(g);drag.g=g;drag.el.classList.add('src');
   }
   drag.g.style.left=e.clientX+'px';drag.g.style.top=e.clientY+'px';
-  const t=document.elementFromPoint(e.clientX,e.clientY)?.closest('#bed .slot');
-  if(drag.tgt&&drag.tgt!==t)drag.tgt.classList.remove('tgt');
-  if(t&&t!==drag.el)t.classList.add('tgt');
-  drag.tgt=t;
+  drag.g.style.visibility='hidden';
+  const t=spot(e.clientX,e.clientY);
+  drag.g.style.visibility='';
+  drag.to=t;
+  if(t){hl.style.gridColumn=`${t.s+1}/span 2`;t.row.appendChild(hl);}else hl.remove();
 });
 function endDrag(cancel){
   if(!drag)return;
   const d=drag;drag=null;
-  d.g?.remove();
+  d.g?.remove();hl.remove();
   if(!d.moved){
     if(cancel)return;
-    if(sel===null)sel=d.n;else{swap(sel,d.n);sel=null;}
+    sel=sel===d.id?null:d.id;
     render();return;
   }
-  if(!cancel&&d.tgt)swap(d.n,+d.tgt.dataset.n);
+  if(!cancel&&d.to)move(d.id,d.to.r,d.to.s);
   render();
 }
 addEventListener('pointerup',()=>endDrag(false));
 addEventListener('pointercancel',()=>endDrag(true));
 $('bed').addEventListener('click',e=>{
   const el=e.target.closest('.slot');
-  if(!el||el.classList.contains('f')||sel===null)return;
-  swap(sel,+el.dataset.n);sel=null;render();
+  if(!el||el.classList.contains('f')||!sel)return;
+  move(sel,+el.dataset.r,+el.dataset.s);sel=null;render();
 });
 $('bed').addEventListener('keydown',e=>{
-  const el=e.target.closest('.slot.f');if(!el||(e.key!=='Enter'&&e.key!==' '))return;
-  e.preventDefault();const n=+el.dataset.n;
-  if(sel===null)sel=n;else{swap(sel,n);sel=null;}
-  render();
-  document.querySelector(`#bed .slot[data-n="${n}"]`)?.focus();
+  const el=e.target.closest('.slot.f');if(!el)return;
+  const id=el.dataset.id;
+  if(e.key==='Enter'||e.key===' '){e.preventDefault();sel=sel===id?null:id;render();}
+  else if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&sel===id){e.preventDefault();nudge(e.key==='ArrowLeft'?-1:1);}
+  else return;
+  document.querySelector(`#bed .slot[data-id="${CSS.escape(id)}"]`)?.focus();
 });
+$('nl').addEventListener('click',()=>nudge(-1));
+$('nr').addEventListener('click',()=>nudge(1));
+$('unsel').addEventListener('click',()=>{sel=null;render();});
 
 // Stopp
 $('f').addEventListener('submit',e=>{
@@ -333,14 +316,12 @@ $('list').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   edit(()=>cur.stops.splice(+b.dataset.i,1));
 });
-$('undo').addEventListener('click',()=>{if(hist.length){const h=JSON.parse(hist.pop());cur.stops=h.stops;cur.slots=h.slots;cur.wide=h.wide||{};sel=null;render();changed();}});
-$('clear').addEventListener('click',()=>{if(cur.stops.length)edit(()=>{cur.stops=[];cur.slots=null;});});
-$('reset').addEventListener('click',()=>{if(cur.slots)edit(()=>{cur.slots=null;});});
-$('wide').addEventListener('click',()=>{if(sel!==null)toggleWide(sel);});
-$('unsel').addEventListener('click',()=>{sel=null;render();});
+$('undo').addEventListener('click',()=>{if(hist.length){const h=JSON.parse(hist.pop());cur.stops=h.stops;cur.pos=h.pos||null;cur.slots=null;sel=null;render();changed();}});
+$('clear').addEventListener('click',()=>{if(cur.stops.length)edit(()=>{cur.stops=[];cur.pos=null;});});
+$('reset').addEventListener('click',()=>{if(cur.pos)edit(()=>{cur.pos=null;});});
 $('demo').addEventListener('click',()=>edit(()=>{
   cur.stops=[['HF',2,2],['Toppstugan',1,3],['Kåvan',2,1]].map(([nm,fr,ky])=>({id:cur.nextId++,nm,fr,ky}));
-  cur.slots=null;
+  cur.pos=null;
   ['HF','Toppstugan','Kåvan'].forEach(n=>{if(!known.includes(n))known.push(n)});
 }));
 $('v-plan').addEventListener('click',()=>{view='plan';render();});

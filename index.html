@@ -38,7 +38,9 @@ li .b button{padding:0;width:44px;background:transparent;color:var(--ink);border
 .cab{background:var(--ink);color:var(--bg);text-align:center;border-radius:24px 24px 6px 6px;padding:10px;font-weight:800;font-size:14px}
 .bed{display:grid;gap:6px;padding:8px;border:3px solid var(--ink);border-top:0;border-bottom:0}
 .row{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
-.slot.wide{aspect-ratio:2/1}
+.row>*{grid-row:1}
+.slot.f{z-index:1}
+.hl{border-radius:8px;outline:3px solid var(--em);outline-offset:-1px;z-index:2;pointer-events:none}
 .selbar{display:flex;gap:8px;justify-content:center;margin-top:10px}
 .slot{aspect-ratio:1/1;border-radius:8px;border:2px dashed var(--line);display:grid;place-content:center;text-align:center;padding:4px;position:relative}
 .slot.f{border:0;background:var(--c);color:#fff}
@@ -87,7 +89,7 @@ section[aria-labelledby=h-stopp]{display:contents}
 #f{order:-2}
 #list,#empty,#tot{margin:0}
 .seg button,.row2>button{min-height:40px;padding:0 12px;font-size:14px}
-.slot{aspect-ratio:5/4}.slot.wide{aspect-ratio:5/2}
+.slot{aspect-ratio:5/4}
 .cab,.door{padding:5px;font-size:13px}
 .bed{gap:5px;padding:6px}.row{gap:5px}
 h2{font-size:18px;margin-bottom:8px}
@@ -148,7 +150,7 @@ h2{font-size:18px;margin-bottom:8px}
 <div class="bed" id="bed"></div>
 <div class="door">BAKDÖRR · lossning</div>
 </div>
-<div class="selbar" id="selbar" hidden><button type="button" id="wide">Gör bred (2 rutor)</button><button type="button" class="ghost" id="unsel">Klar</button></div>
+<div class="selbar" id="selbar" hidden><button type="button" id="nl" aria-label="Flytta en halv ruta åt vänster">◀ ½ ruta</button><button type="button" id="nr" aria-label="Flytta en halv ruta åt höger">½ ruta ▶</button><button type="button" class="ghost" id="unsel">Klar</button></div>
 <p class="hint" id="hint"></p>
 </section>
 </main>
