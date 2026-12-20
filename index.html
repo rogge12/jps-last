@@ -25,7 +25,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--em);outline-off
 button{font:inherit;font-weight:600;min-height:44px;min-width:44px;border:0;border-radius:10px;padding:0 14px;cursor:pointer;background:var(--ink);color:var(--bg)}
 button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
 ol{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
-li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center;background:var(--bg);border-radius:10px;padding:6px 6px 6px 10px;border-left:8px solid var(--c)}
+li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:start;gap:8px;align-items:center;background:var(--bg);border-radius:10px;padding:6px 6px 6px 10px;border-left:8px solid var(--c)}
 li .n{font-weight:800;color:var(--mut)}
 li .nm{font-weight:600;overflow-wrap:anywhere}
 li .ct{font-size:13px;color:var(--mut)}
@@ -41,7 +41,14 @@ li .b button{padding:0;width:44px;background:transparent;color:var(--ink);border
 .row>*{grid-row:1}
 .slot.f{z-index:1}
 .hl{border-radius:8px;outline:3px solid var(--em);outline-offset:-1px;z-index:2;pointer-events:none}
-.selbar{display:flex;gap:8px;justify-content:center;margin-top:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{width:44px;height:44px;border-radius:8px;border:3px solid var(--c);display:grid;place-content:center;font-weight:800;font-size:14px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;color:var(--ink)}
+.chip.sel{background:var(--c);color:#fff}
+.chip.src{opacity:.35}
+.chip.drag{width:var(--w)}
+.done{font-size:13px;color:var(--mut)}
+#list.drop{outline:3px dashed var(--em);outline-offset:4px;border-radius:10px}
+.selbar{flex-wrap:wrap;display:flex;gap:8px;justify-content:center;margin-top:10px}
 .slot{aspect-ratio:1/1;border-radius:8px;border:2px dashed var(--line);display:grid;place-content:center;text-align:center;padding:4px;position:relative}
 .slot.f{border:0;background:var(--c);color:#fff}
 .slot .s{font-weight:800;font-size:15px;line-height:1.1;overflow-wrap:anywhere}
@@ -86,7 +93,7 @@ main{padding:10px;gap:12px}
 section[aria-labelledby=h-flak]{order:-1}
 section[aria-labelledby=h-stopp]{display:contents}
 #h-stopp{display:none}
-#f{order:-2}
+#f,#list,#empty{order:-2}
 #list,#empty,#tot{margin:0}
 .seg button,.row2>button{min-height:40px;padding:0 12px;font-size:14px}
 .slot{aspect-ratio:5/4}
@@ -143,14 +150,14 @@ h2{font-size:18px;margin-bottom:8px}
 <div class="row2"><div class="seg" role="group" aria-label="Visa" style="margin:0">
 <button type="button" id="v-plan" aria-pressed="true">Lastplan</button>
 <button type="button" id="v-order" aria-pressed="false">Lastordning</button>
-</div><button type="button" class="ghost" id="reset">Återställ</button></div>
+</div><span style="display:flex;gap:6px"><button type="button" class="ghost" id="fill">Fyll resten</button><button type="button" class="ghost" id="reset">Töm flaket</button></span></div>
 <div id="warn"></div>
 <div class="truck">
 <div class="cab">HYTT · längst in</div>
 <div class="bed" id="bed"></div>
 <div class="door">BAKDÖRR · lossning</div>
 </div>
-<div class="selbar" id="selbar" hidden><button type="button" id="nl" aria-label="Flytta en halv ruta åt vänster">◀ ½ ruta</button><button type="button" id="nr" aria-label="Flytta en halv ruta åt höger">½ ruta ▶</button><button type="button" class="ghost" id="unsel">Klar</button></div>
+<div class="selbar" id="selbar" hidden><button type="button" id="nl" aria-label="Flytta en halv ruta åt vänster">◀ ½ ruta</button><button type="button" id="nr" aria-label="Flytta en halv ruta åt höger">½ ruta ▶</button><button type="button" class="ghost" id="off">Ta av flaket</button><button type="button" class="ghost" id="unsel">Klar</button></div>
 <p class="hint" id="hint"></p>
 </section>
 </main>
