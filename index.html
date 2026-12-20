@@ -79,6 +79,11 @@ select{font:inherit;font-size:16px;padding:10px;border:1px solid var(--line);bor
 main{padding:10px;gap:12px}
 .sec{padding:10px}
 section[aria-labelledby=h-flak]{order:-1}
+section[aria-labelledby=h-stopp]{display:contents}
+#h-stopp{display:none}
+#f{order:-2}
+#list,#empty,#tot{margin:0}
+.seg button,.row2>button{min-height:40px;padding:0 12px;font-size:14px}
 .slot{aspect-ratio:5/4}
 .cab,.door{padding:5px;font-size:13px}
 .bed{gap:5px;padding:6px}.row{gap:5px}
@@ -136,7 +141,7 @@ h2{font-size:18px;margin-bottom:8px}
 <div class="row2"><div class="seg" role="group" aria-label="Visa" style="margin:0">
 <button type="button" id="v-plan" aria-pressed="true">Lastplan</button>
 <button type="button" id="v-order" aria-pressed="false">Lastordning</button>
-</div><button type="button" class="ghost" id="reset">Automatisk placering</button></div>
+</div><button type="button" class="ghost" id="reset">Återställ</button></div>
 <div id="warn"></div>
 <div class="truck">
 <div class="cab">HYTT · längst in</div>
