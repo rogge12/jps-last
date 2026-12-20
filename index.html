@@ -12,20 +12,18 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
-header{background:var(--em);color:#fff;padding:16px 16px 14px}
-header h1{margin:0;font-size:32px;line-height:1.05;font-weight:800}
-header p{margin:4px 0 0;font-size:15px;opacity:.92}
+header{background:var(--em);color:#fff;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+header h1{margin:0;font-size:26px;line-height:1.05;font-weight:800}
 main{max-width:1000px;margin:0 auto;padding:16px;display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
 @media(min-width:800px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}}
 h2{font-size:20px;margin:0 0 10px;font-weight:800}
 .sec{background:var(--card);border-radius:14px;padding:14px}
-form{display:grid;grid-template-columns:minmax(0,1fr) 64px 64px;gap:8px;align-items:end}
+form{display:grid;grid-template-columns:minmax(0,1fr) 54px 54px auto;gap:6px;align-items:end}
 label{font-size:13px;color:var(--mut);display:grid;gap:3px}
 input{font:inherit;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%;min-height:44px}
 input:focus-visible,button:focus-visible{outline:3px solid var(--em);outline-offset:2px}
 button{font:inherit;font-weight:600;min-height:44px;min-width:44px;border:0;border-radius:10px;padding:0 14px;cursor:pointer;background:var(--ink);color:var(--bg)}
 button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
-form button{grid-column:1/-1}
 ol{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
 li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center;background:var(--bg);border-radius:10px;padding:6px 6px 6px 10px;border-left:8px solid var(--c)}
 li .n{font-weight:800;color:var(--mut)}
@@ -61,38 +59,58 @@ li .b button{padding:0;width:44px;background:transparent;color:var(--ink);border
 .slot .x{position:absolute;bottom:3px;left:0;right:0;font-size:13px;font-weight:800}
 .drag{position:fixed;pointer-events:none;z-index:9;width:var(--w);transform:translate(-50%,-50%) scale(1.08);box-shadow:0 8px 24px #0005}
 .row2{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
-.runbar{background:var(--ink);color:var(--bg);padding:12px 16px}
+.runbar{background:var(--ink);color:var(--bg);padding:8px 16px}
 .runbar label{color:inherit;opacity:.95}
 .rb{max-width:1000px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px}
 .rb2{max-width:1000px;margin:8px auto 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 select{font:inherit;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%;min-height:44px}
 .runbar button{background:var(--em);color:#fff}
 .runbar button.ghost{background:transparent;color:var(--bg);border-color:#fff6}
-.st{font-size:14px;opacity:.85}
-.tabs{max-width:1000px;margin:0 auto 10px;display:flex;gap:6px;overflow-x:auto}
-.tabs button{flex:none;font-size:17px;font-weight:800;padding:0 18px;min-height:48px;border-radius:12px;background:transparent;color:var(--bg);border:2px solid #fff6}
+.st{font-size:13px;opacity:.9}
+.tabbar{max-width:1000px;margin:0 auto;display:flex;gap:6px;align-items:center}
+.tabs{flex:1;display:flex;gap:6px;overflow-x:auto}
+.more{max-width:1000px;margin:6px auto 0;font-size:14px}
+.more summary{cursor:pointer;padding:6px 0;opacity:.8}
+.more .rb{margin-top:6px}
+.tabs button{flex:none;font-size:16px;font-weight:800;padding:0 14px;min-height:44px;border-radius:12px;background:transparent;color:var(--bg);border:2px solid #fff6}
 .tabs button[aria-selected=true]{background:var(--em);border-color:var(--em);color:#fff}
 .tabs button.add{font-weight:600;border-style:dashed}
+@media(max-width:700px){
+main{padding:10px;gap:12px}
+.sec{padding:10px}
+section[aria-labelledby=h-flak]{order:-1}
+.slot{aspect-ratio:5/4}
+.cab,.door{padding:5px;font-size:13px}
+.bed{gap:5px;padding:6px}.row{gap:5px}
+h2{font-size:18px;margin-bottom:8px}
+.top{margin-bottom:6px}
+.row2{margin-bottom:6px}
+.hint{margin-top:6px}
+}
 @media(prefers-reduced-motion:no-preference){.slot.f{transition:background .2s}}
 </style>
 </head>
 <body>
 <header>
 <h1>JPS-Last</h1>
-<p>Skriv in dagens stopp i körordning. Dra burarna på flaket för att flytta dem.</p>
+<span class="st" id="st" role="status"></span>
 </header>
 <section class="runbar" aria-label="Körning">
+<div class="tabbar">
 <div class="tabs" id="tabs" role="tablist" aria-label="Dagens körningar"></div>
+<button type="button" id="save">Spara</button>
+</div>
+<details class="more">
+<summary>Byt namn, äldre körningar, ta bort</summary>
 <div class="rb">
 <label>Alla körningar<select id="run"></select></label>
 <label>Namn<input id="rname" maxlength="40"></label>
 </div>
 <div class="rb2">
-<button type="button" id="save">Spara</button>
-<button type="button" class="ghost" id="new">Ny körning</button>
-<button type="button" class="ghost" id="del">Ta bort</button>
-<span class="st" id="st" role="status"></span>
+<button type="button" class="ghost" id="del">Ta bort körningen</button>
+<button type="button" class="ghost" id="new" hidden>Ny körning</button>
 </div>
+</details>
 </section>
 <main>
 <section class="sec" aria-labelledby="h-stopp">
@@ -101,7 +119,7 @@ select{font:inherit;font-size:16px;padding:10px;border:1px solid var(--line);bor
 <label>Kund / stopp<input id="nm" list="kunder" placeholder="t.ex. Toppstugan" required></label>
 <label>Frys<input id="fr" type="number" inputmode="numeric" min="0" max="99" value="0"></label>
 <label>Kyl<input id="ky" type="number" inputmode="numeric" min="0" max="99" value="1"></label>
-<button type="submit">Lägg till stopp</button>
+<button type="submit" aria-label="Lägg till stopp">Lägg till</button>
 </form>
 <datalist id="kunder"></datalist>
 <ol id="list"></ol>
